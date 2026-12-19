@@ -7,3 +7,4 @@ export * from './schemas/teams';
 export * from './schemas/incidents';
 export * from './schemas/oncall';
 export * from './schemas/alerts';
+export * from './schemas/audit';

@@ -1,4 +1,14 @@
-import type { GlobalRole, ServiceStatus, ServiceTier, TeamRole } from './constants';
+import type {
+  GlobalRole,
+  IncidentSource,
+  IncidentStatus,
+  PostmortemStatus,
+  ServiceStatus,
+  ServiceTier,
+  Severity,
+  TeamRole,
+  TimelineEventType,
+} from './constants';
 
 /** A user as the API returns it. Never includes the password hash. */
 export interface AuthUser {
@@ -58,6 +68,85 @@ export interface ServiceDto {
   updatedAt: string;
 }
 
+export interface ServiceSummary {
+  id: string;
+  name: string;
+  status: ServiceStatus;
+}
+
+export interface IncidentDto {
+  id: string;
+  number: number;
+  /** Human reference, e.g. `INC-42`. */
+  ref: string;
+  title: string;
+  description: string | null;
+  severity: Severity;
+  status: IncidentStatus;
+  source: IncidentSource;
+  team: TeamSummary;
+  services: ServiceSummary[];
+  commander: UserSummary | null;
+  assignees: UserSummary[];
+  createdBy: UserSummary | null;
+  escalationLevel: number;
+  triggeredAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Counts of open (unresolved) incidents for the dashboard. */
+export interface IncidentSummaryDto {
+  open: number;
+  bySeverity: Record<Severity, number>;
+  byStatus: Record<Exclude<IncidentStatus, 'resolved'>, number>;
+}
+
+export interface TimelineEventDto {
+  id: string;
+  incident: string;
+  type: TimelineEventType;
+  /** Null for events raised by the system (e.g. alerts, escalations). */
+  actor: UserSummary | null;
+  message: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface ActionItemDto {
+  text: string;
+  owner: UserSummary | null;
+  dueDate: string | null;
+  done: boolean;
+}
+
+export interface PostmortemDto {
+  id: string;
+  incident: string;
+  summary: string;
+  rootCause: string;
+  impact: string;
+  actionItems: ActionItemDto[];
+  status: PostmortemStatus;
+  publishedAt: string | null;
+  updatedBy: UserSummary | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditLogDto {
+  id: string;
+  actor: UserSummary | null;
+  action: string;
+  entity: string;
+  entityId: string;
+  diff: Record<string, { from: unknown; to: unknown }> | null;
+  ip: string | null;
+  createdAt: string;
+}
+
 /** Single-item responses are wrapped the same way lists are: `{ data }`. */
 export interface ItemResponse<T> {
   data: T;
@@ -113,6 +202,15 @@ export const REALTIME_EVENTS = {
   alertReceived: 'alert:received',
   escalationNotice: 'escalation:notice',
 } as const;
+
+/** Payloads for each server → browser event. */
+export interface RealtimePayloads {
+  'incident:created': { incident: IncidentDto };
+  'incident:updated': { incident: IncidentDto };
+  'timeline:added': { event: TimelineEventDto };
+  'alert:received': { incidentId: string | null };
+  'escalation:notice': { incident: IncidentDto; level: number };
+}
 export type RealtimeEvent = (typeof REALTIME_EVENTS)[keyof typeof REALTIME_EVENTS];
 
 /** Socket.io event names sent from browsers to the API. */
