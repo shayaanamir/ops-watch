@@ -103,3 +103,5 @@ export const updatePostmortemSchema = z
   })
   .partial();
 export type UpdatePostmortemInput = z.infer<typeof updatePostmortemSchema>;
+/** What a client sends: dates as ISO strings, before parsing. */
+export type UpdatePostmortemBody = z.input<typeof updatePostmortemSchema>;

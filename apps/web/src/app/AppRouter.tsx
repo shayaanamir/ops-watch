@@ -1,11 +1,13 @@
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { RouteError } from '../components/RouteError';
+import { AuditLogPage } from '../features/admin/AuditLogPage';
 import { UsersPage } from '../features/admin/UsersPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { RequireAdmin, RequireAuth } from '../features/auth/RouteGuards';
-import { HomePage } from '../features/home/HomePage';
 import { NotFoundPage } from '../features/home/NotFoundPage';
+import { DashboardPage } from '../features/incidents/DashboardPage';
+import { IncidentDetailPage } from '../features/incidents/IncidentDetailPage';
 import { ServicesPage } from '../features/services/ServicesPage';
 import { TeamDetailPage } from '../features/teams/TeamDetailPage';
 import { TeamsPage } from '../features/teams/TeamsPage';
@@ -22,13 +24,17 @@ const router = createBrowserRouter([
       {
         element: <Layout />,
         children: [
-          { index: true, element: <HomePage /> },
+          { index: true, element: <DashboardPage /> },
+          { path: 'incidents/:id', element: <IncidentDetailPage /> },
           { path: 'services', element: <ServicesPage /> },
           { path: 'teams', element: <TeamsPage /> },
           { path: 'teams/:id', element: <TeamDetailPage /> },
           {
             element: <RequireAdmin />,
-            children: [{ path: 'admin/users', element: <UsersPage /> }],
+            children: [
+              { path: 'admin/users', element: <UsersPage /> },
+              { path: 'admin/audit', element: <AuditLogPage /> },
+            ],
           },
           { path: '*', element: <NotFoundPage /> },
         ],

@@ -9,7 +9,7 @@ import type {
   Severity,
   TimelineEventDto,
   UpdateIncidentInput,
-  UpdatePostmortemInput,
+  UpdatePostmortemBody,
 } from '@opswatch/shared';
 import {
   keepPreviousData,
@@ -163,7 +163,7 @@ export function useAddNote(id: string) {
 export function useSavePostmortem(id: string, { exists }: { exists: boolean }) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: UpdatePostmortemInput) => {
+    mutationFn: async (input: UpdatePostmortemBody) => {
       const url = `/incidents/${id}/postmortem`;
       // PUT creates it the first time; PATCH afterwards only changes what was sent.
       const res = exists
