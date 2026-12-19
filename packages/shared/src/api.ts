@@ -1,3 +1,22 @@
+import type { GlobalRole } from './constants';
+
+/** A user as the API returns it. Never includes the password hash. */
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  globalRole: GlobalRole;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+/** Response to register, login and refresh. The refresh token travels in an httpOnly cookie. */
+export interface AuthResponse {
+  accessToken: string;
+  user: AuthUser;
+}
+
 /** Stable, machine-readable error codes. The web app keys its messages on these. */
 export const ERROR_CODES = [
   'VALIDATION_ERROR',
