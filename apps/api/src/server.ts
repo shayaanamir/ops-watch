@@ -3,6 +3,7 @@ import { createApp } from './app';
 import { connectDb, disconnectDb } from './config/db';
 import { env } from './config/env';
 import { logger } from './config/logger';
+import { startRealtime, stopRealtime } from './realtime/socket';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -19,6 +20,7 @@ async function main(): Promise<void> {
   await connectDb(env.MONGODB_URI);
 
   const server = createServer(createApp());
+  const io = startRealtime(server);
   await new Promise<void>((resolve) => server.listen(env.PORT, resolve));
   logger.info({ port: env.PORT }, 'OpsWatch API listening');
 
@@ -35,7 +37,9 @@ async function main(): Promise<void> {
     timer.unref();
 
     try {
-      // Order matters: stop taking requests, then close what they depend on.
+      // Order matters: drop live connections (they would hold the server open), stop
+      // taking requests, then close what they depend on.
+      stopRealtime(io);
       await new Promise<void>((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve())),
       );

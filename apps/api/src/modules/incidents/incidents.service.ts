@@ -1,6 +1,7 @@
 import {
   canTransition,
   INCIDENT_STATUSES,
+  REALTIME_EVENTS,
   SEVERITIES,
   type CreateIncidentInput,
   type IncidentDto,
@@ -18,6 +19,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../errors/AppError';
+import { broadcast, emitToOrg } from '../../realtime/emitter';
 import { escapeRegex } from '../../utils/escapeRegex';
 import { pageMeta, skipFor } from '../../utils/pagination';
 import { ServiceModel } from '../services/service.model';
@@ -27,10 +29,20 @@ import { UserModel } from '../users/user.model';
 import { loadUserSummaries } from '../users/userSummaries';
 import { nextSequence } from './counter.model';
 import { IncidentModel, type IIncident, type IncidentDocument } from './incident.model';
-import { toIncidentDtos } from './incidents.dto';
+import { toIncidentDto, toIncidentDtos } from './incidents.dto';
 import { addTimelineEvent } from './timeline.service';
 
 type Actor = Express.AuthenticatedUser;
+
+/** Tells every signed-in browser about a new or changed incident, so lists stay current. */
+async function announce(
+  incident: IncidentDocument,
+  event: typeof REALTIME_EVENTS.incidentCreated | typeof REALTIME_EVENTS.incidentUpdated,
+): Promise<void> {
+  await broadcast(event, async () => {
+    emitToOrg(event, { incident: await toIncidentDto(incident) });
+  });
+}
 
 export async function getIncident(id: string): Promise<IncidentDocument> {
   const incident = await IncidentModel.findById(id);
@@ -114,6 +126,7 @@ export async function createIncident(
     message: `Declared ${incident.severity}: ${incident.title}`,
     payload: { severity: incident.severity, source: incident.source },
   });
+  await announce(incident, REALTIME_EVENTS.incidentCreated);
   return incident;
 }
 
@@ -195,6 +208,7 @@ export async function updateIncident(
       payload: { fields: changed },
     });
   }
+  await announce(incident, REALTIME_EVENTS.incidentUpdated);
   return incident;
 }
 
@@ -236,6 +250,7 @@ export async function changeStatus(
     message: `Status changed from ${from} to ${to}${note ? `: ${note}` : ''}`,
     payload: { from, to, ...(note ? { note } : {}) },
   });
+  await announce(updated, REALTIME_EVENTS.incidentUpdated);
   return updated;
 }
 

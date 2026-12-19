@@ -7,6 +7,7 @@ import type {
 } from '@opswatch/shared';
 import type { FilterQuery } from 'mongoose';
 import { ConflictError, NotFoundError } from '../../errors/AppError';
+import { disconnectUser } from '../../realtime/emitter';
 import { escapeRegex } from '../../utils/escapeRegex';
 import { pageMeta, skipFor } from '../../utils/pagination';
 import { diffFields, recordAudit, type AuditContext } from '../audit/audit.service';
@@ -76,7 +77,10 @@ export async function updateUser(
   user.set(input);
   await user.save();
 
-  if (before.isActive && !user.isActive) await revokeAllSessions(user._id);
+  if (before.isActive && !user.isActive) {
+    await revokeAllSessions(user._id);
+    disconnectUser(id);
+  }
 
   const after = { name: user.name, globalRole: user.globalRole, isActive: user.isActive };
   const diff = diffFields(before, after, AUDITED_FIELDS);
