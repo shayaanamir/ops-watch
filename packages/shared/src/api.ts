@@ -1,4 +1,4 @@
-import type { GlobalRole } from './constants';
+import type { GlobalRole, ServiceStatus, ServiceTier, TeamRole } from './constants';
 
 /** A user as the API returns it. Never includes the password hash. */
 export interface AuthUser {
@@ -15,6 +15,52 @@ export interface AuthUser {
 export interface AuthResponse {
   accessToken: string;
   user: AuthUser;
+}
+
+/** Just enough of a user to show a name next to something. */
+export interface UserSummary {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface TeamMemberDto {
+  user: UserSummary;
+  role: TeamRole;
+  addedAt: string;
+}
+
+export interface TeamDto {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  members: TeamMemberDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TeamSummary {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface ServiceDto {
+  id: string;
+  name: string;
+  description: string | null;
+  team: TeamSummary;
+  tier: ServiceTier;
+  runbookUrl: string | null;
+  status: ServiceStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Single-item responses are wrapped the same way lists are: `{ data }`. */
+export interface ItemResponse<T> {
+  data: T;
 }
 
 /** Stable, machine-readable error codes. The web app keys its messages on these. */

@@ -3,6 +3,7 @@ import { createOnCallScheduleSchema } from './oncall';
 import { registerSchema } from './auth';
 import { listIncidentsQuerySchema } from './incidents';
 import { genericAlertSchema } from './alerts';
+import { updateServiceSchema } from './teams';
 
 const id = '64b7f0c2a1b2c3d4e5f60718';
 
@@ -63,6 +64,19 @@ describe('createOnCallScheduleSchema', () => {
       escalationPolicy: [{ delayMinutes: 5, targetType: 'user' }],
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe('updateServiceSchema', () => {
+  it('does not fill in defaults for fields that were left out', () => {
+    expect(updateServiceSchema.parse({ description: 'x' })).toEqual({ description: 'x' });
+  });
+
+  it('rejects non-http runbook links', () => {
+    expect(updateServiceSchema.safeParse({ runbookUrl: 'javascript:alert(1)' }).success).toBe(
+      false,
+    );
+    expect(updateServiceSchema.safeParse({ runbookUrl: 'https://ok.example' }).success).toBe(true);
   });
 });
 
