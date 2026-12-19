@@ -12,6 +12,8 @@ export function useTestDatabase(): void {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     await mongoose.connect(mongo.getUri());
+    // Wait for every registered model's indexes (e.g. unique email) before any test runs.
+    await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
   });
 
   afterEach(async () => {

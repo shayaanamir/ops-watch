@@ -33,5 +33,10 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  {
+    // Fast refresh only matters for files the dev server hot-reloads, not test helpers.
+    files: ['apps/web/src/test/**', 'apps/web/src/**/*.test.{ts,tsx}'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
   prettier,
 );

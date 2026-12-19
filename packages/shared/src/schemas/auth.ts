@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { GLOBAL_ROLES } from '../constants';
-import { trimmedString } from './common';
+import { paginationQuerySchema, trimmedString } from './common';
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 
@@ -38,3 +38,14 @@ export const updateUserSchema = z
   })
   .partial();
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+
+export const listUsersQuerySchema = paginationQuerySchema.extend({
+  /** Matches name or email, case-insensitively. */
+  q: z.string().trim().max(100).optional(),
+  /** Admins only: include deactivated accounts. */
+  includeInactive: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
+export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
