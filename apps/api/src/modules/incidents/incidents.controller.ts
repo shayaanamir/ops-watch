@@ -51,6 +51,11 @@ export const resolve: RequestHandler<Params> = async (req, res) => {
   res.json({ data: await toIncidentDto(incident) });
 };
 
+export const escalate: RequestHandler<Params> = async (req, res) => {
+  const incident = await incidents.escalateIncident(req.params.id, currentUser(req));
+  res.json({ data: await toIncidentDto(incident) });
+};
+
 export const timeline: RequestHandler<Params> = async (req, res) => {
   await incidents.getIncident(req.params.id);
   const query = req.query as unknown as ListTimelineQuery;

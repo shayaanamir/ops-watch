@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { objectIdSchema, paginationQuerySchema } from './common';
 
-export const AUDITED_ENTITIES = ['User', 'Team', 'Service'] as const;
+export const AUDITED_ENTITIES = ['User', 'Team', 'Service', 'OnCallSchedule'] as const;
 export type AuditedEntity = (typeof AUDITED_ENTITIES)[number];
 
 export const listAuditLogsQuerySchema = paginationQuerySchema.extend({

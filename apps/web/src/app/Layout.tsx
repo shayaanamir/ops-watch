@@ -12,6 +12,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Incidents', end: true },
+  { to: '/oncall', label: 'On-call' },
   { to: '/services', label: 'Services' },
   { to: '/teams', label: 'Teams' },
   { to: '/admin/users', label: 'Users', adminOnly: true },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createOnCallScheduleSchema } from './oncall';
+import { createOnCallScheduleSchema, updateOnCallScheduleSchema } from './oncall';
 import { registerSchema } from './auth';
 import { listIncidentsQuerySchema } from './incidents';
 import { genericAlertSchema } from './alerts';
@@ -64,6 +64,16 @@ describe('createOnCallScheduleSchema', () => {
       escalationPolicy: [{ delayMinutes: 5, targetType: 'user' }],
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe('updateOnCallScheduleSchema', () => {
+  it('does not wipe overrides or the policy when only the name is sent', () => {
+    expect(updateOnCallScheduleSchema.parse({ name: 'Secondary' })).toEqual({ name: 'Secondary' });
+  });
+
+  it('does not accept a team change', () => {
+    expect(updateOnCallScheduleSchema.parse({ team: id })).toEqual({});
   });
 });
 

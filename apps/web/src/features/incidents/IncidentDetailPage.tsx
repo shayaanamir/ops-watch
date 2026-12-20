@@ -10,7 +10,9 @@ import { LiveIndicator } from '../realtime/LiveIndicator';
 import { useIncidentRoom } from '../realtime/RealtimeContext';
 import { useTeam } from '../teams/api';
 import { canInTeam } from '../teams/permissions';
-import { useChangeStatus, useIncident } from './api';
+import { toast } from 'sonner';
+import { AlertsPanel } from './AlertsPanel';
+import { useChangeStatus, useEscalate, useIncident } from './api';
 import { EditIncidentModal } from './EditIncidentModal';
 import { PostmortemPanel } from './PostmortemPanel';
 import { Timeline } from './Timeline';
@@ -51,6 +53,25 @@ function StatusActions({ incident }: { incident: IncidentDto }) {
   );
 }
 
+/** Pages the next person in the team's escalation policy now, instead of waiting. */
+function EscalateButton({ incidentId }: { incidentId: string }) {
+  const escalate = useEscalate(incidentId);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      loading={escalate.isPending}
+      onClick={() => {
+        if (window.confirm('Page the next person in the escalation policy now?')) {
+          escalate.mutate(undefined, { onSuccess: () => toast.success('Escalated') });
+        }
+      }}
+    >
+      Escalate
+    </Button>
+  );
+}
+
 function IncidentView({ incident }: { incident: IncidentDto }) {
   const { user } = useAuth();
   const team = useTeam(incident.team.id);
@@ -82,9 +103,12 @@ function IncidentView({ incident }: { incident: IncidentDto }) {
           {canManage && open && (
             <div className="flex flex-col items-end gap-2">
               <StatusActions incident={incident} />
-              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                Edit details
-              </Button>
+              <div className="flex gap-1">
+                <EscalateButton incidentId={incident.id} />
+                <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                  Edit details
+                </Button>
+              </div>
             </div>
           )}
         </div>
@@ -103,6 +127,7 @@ function IncidentView({ incident }: { incident: IncidentDto }) {
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <Timeline incidentId={incident.id} canWrite={canManage} />
           </div>
+          <AlertsPanel incidentId={incident.id} />
           <PostmortemPanel incident={incident} canWrite={canManage} />
         </div>
 
@@ -121,6 +146,9 @@ function IncidentView({ incident }: { incident: IncidentDto }) {
           </Detail>
           <Detail label="Declared by">
             {incident.createdBy?.name ?? (incident.source === 'alert' ? 'An alert' : '—')}
+          </Detail>
+          <Detail label="Escalation">
+            {incident.escalationLevel === 0 ? 'Not escalated' : `Level ${incident.escalationLevel}`}
           </Detail>
           <Detail label="Triggered">{formatDateTime(incident.triggeredAt)}</Detail>
           <Detail label="Acknowledged">{formatDateTime(incident.acknowledgedAt)}</Detail>

@@ -14,5 +14,11 @@ const common = {
 /** Applies to every /api/v1 route. */
 export const apiLimiter = rateLimit({ ...common, windowMs: 60_000, limit: 300 });
 
+/**
+ * Alert webhooks, per sending IP. Generous enough for an alert storm from one
+ * Alertmanager, low enough to blunt someone hammering the unauthenticated endpoint.
+ */
+export const webhookLimiter = rateLimit({ ...common, windowMs: 60_000, limit: 120 });
+
 /** Stricter limit for login, registration and token refresh, to slow password guessing. */
 export const authLimiter = rateLimit({ ...common, windowMs: 15 * 60_000, limit: 20 });

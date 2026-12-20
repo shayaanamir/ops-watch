@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Socket } from 'socket.io-client';
 import { toast } from 'sonner';
+import { queryKeys } from '../../lib/queryKeys';
 import { createSocket } from '../../lib/socket';
 import { useAuth } from '../auth/AuthContext';
 import { storeIncident, storeTimelineEvent } from '../incidents/api';
@@ -46,6 +47,27 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     s.on(REALTIME_EVENTS.timelineAdded, ({ event }: RealtimePayloads['timeline:added']) =>
       storeTimelineEvent(queryClient, event),
     );
+    // Sent only to the person being paged; stays up until they deal with it.
+    s.on(
+      REALTIME_EVENTS.escalationNotice,
+      ({ incident }: RealtimePayloads['escalation:notice']) => {
+        storeIncident(queryClient, incident);
+        toast.error(`You're being paged for ${incident.ref}`, {
+          description: `${incident.severity} · ${incident.title}`,
+          duration: Infinity,
+          action: {
+            label: 'Open',
+            // This provider sits outside the router, so it navigates the plain way.
+            onClick: () => window.location.assign(`/incidents/${incident.id}`),
+          },
+        });
+      },
+    );
+    s.on(REALTIME_EVENTS.alertReceived, ({ incidentId }: RealtimePayloads['alert:received']) => {
+      if (incidentId) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.incidentAlerts(incidentId) });
+      }
+    });
 
     setSocket(s);
     return () => {

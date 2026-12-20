@@ -12,7 +12,9 @@
     "seed:admin": "tsx src/scripts/seedAdmin.ts"
   },
   "dependencies": {
+    "@agendajs/mongo-backend": "^4.0.6",
     "@opswatch/shared": "*",
+    "agenda": "^6.2.9",
     "bcryptjs": "^3.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

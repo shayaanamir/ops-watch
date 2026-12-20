@@ -37,7 +37,7 @@ vi.mock('../../lib/socket', () => ({
     return s;
   },
 }));
-const toasts = vi.hoisted(() => ({ warning: vi.fn() }));
+const toasts = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toasts }));
 
 beforeEach(() => {
@@ -103,6 +103,25 @@ describe('SocketProvider', () => {
     const timeline = queryClient.getQueryData<Paginated<TimelineEventDto>>(queryKeys.timeline('i1'));
     expect(timeline?.data.map((e) => e.id)).toEqual(['e1', 'e2']);
     expect(timeline?.meta.total).toBe(2);
+  });
+
+  it('tells the person being paged, until they dismiss it', () => {
+    const { queryClient } = setup();
+    const incident = makeIncident({ escalationLevel: 1 });
+    sockets[0]!.receive(REALTIME_EVENTS.escalationNotice, { incident, level: 1 });
+    expect(toasts.error).toHaveBeenCalledWith("You're being paged for INC-7", {
+      description: 'SEV2 · Checkout errors',
+      duration: Infinity,
+      action: { label: 'Open', onClick: expect.any(Function) },
+    });
+    expect(queryClient.getQueryData(queryKeys.incident('i1'))).toEqual(incident);
+  });
+
+  it('refreshes an incident’s alerts when a new one arrives', () => {
+    const { queryClient } = setup();
+    queryClient.setQueryData(queryKeys.incidentAlerts('i1'), []);
+    sockets[0]!.receive(REALTIME_EVENTS.alertReceived, { incidentId: 'i1' });
+    expect(queryClient.getQueryState(queryKeys.incidentAlerts('i1'))?.isInvalidated).toBe(true);
   });
 
   it('disconnects on sign-out', () => {

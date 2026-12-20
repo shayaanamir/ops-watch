@@ -1,4 +1,4 @@
-import type { IncidentDto } from '@opswatch/shared';
+import type { AlertDto, IncidentDto } from '@opswatch/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/apiError';
@@ -16,13 +16,17 @@ const team = makeTeam([
 
 let incident: IncidentDto;
 
+let alerts: AlertDto[];
+
 beforeEach(() => {
   vi.clearAllMocks();
   incident = makeIncident();
+  alerts = [];
   mocks.get.mockImplementation(async (url: string) => {
     if (url === '/incidents/i1') return { data: { data: incident } };
     if (url === '/teams/t1') return { data: { data: team } };
     if (url === '/incidents/i1/timeline') return { data: page([makeTimelineEvent()], 200) };
+    if (url === '/incidents/i1/alerts') return { data: { data: alerts } };
     if (url === '/incidents/i1/postmortem') {
       throw new ApiError(404, 'NOT_FOUND', 'This incident has no postmortem yet');
     }
@@ -83,6 +87,44 @@ describe('IncidentDetailPage', () => {
     // The page shows the returned incident without waiting for a refetch.
     expect(await screen.findByRole('button', { name: 'Resolve' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument();
+  });
+
+  it('escalates on request, after confirming', async () => {
+    mocks.post.mockResolvedValue({ data: { data: makeIncident({ escalationLevel: 1 }) } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderAs('u-resp');
+    expect(await screen.findByText('Not escalated')).toBeInTheDocument();
+    const button = await screen.findByRole('button', { name: 'Escalate' });
+
+    fireEvent.click(button);
+    expect(mocks.post).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/incidents/i1/escalate'));
+    expect(await screen.findByText('Level 1')).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  it('lists the alerts behind an incident', async () => {
+    alerts = [
+      {
+        id: 'a1',
+        source: 'alertmanager',
+        dedupKey: 'fp-1',
+        status: 'firing',
+        title: 'Latency over 2s',
+        severity: 'SEV1',
+        service: 'api-gateway',
+        incident: 'i1',
+        occurrences: 3,
+        firstSeenAt: '2026-12-19T10:00:00.000Z',
+        lastSeenAt: '2026-12-19T10:10:00.000Z',
+      },
+    ];
+    renderAs('u-viewer');
+    const panel = await screen.findByRole('region', { name: 'Alerts' });
+    expect(within(panel).getByText('Latency over 2s')).toBeInTheDocument();
+    expect(within(panel).getByText('Firing')).toBeInTheDocument();
+    expect(within(panel).getByText(/alertmanager · 3×/)).toBeInTheDocument();
   });
 
   it('lets admins act on any team’s incident', async () => {

@@ -1,4 +1,6 @@
 import type {
+  AlertSource,
+  AlertStatus,
   GlobalRole,
   IncidentSource,
   IncidentStatus,
@@ -145,6 +147,50 @@ export interface AuditLogDto {
   diff: Record<string, { from: unknown; to: unknown }> | null;
   ip: string | null;
   createdAt: string;
+}
+
+export interface EscalationStepDto {
+  delayMinutes: number;
+  targetType: 'user' | 'schedule';
+  targetUser: UserSummary | null;
+}
+
+export interface OnCallScheduleDto {
+  id: string;
+  name: string;
+  team: TeamSummary;
+  timezone: string;
+  rotation: { users: UserSummary[]; shiftLengthHours: number; startsAt: string };
+  overrides: { user: UserSummary; from: string; to: string }[];
+  escalationPolicy: EscalationStepDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Who is on call for a team at a moment, and until when. */
+export interface OnCallNowDto {
+  team: TeamSummary;
+  scheduleId: string | null;
+  user: UserSummary | null;
+  /** Whether an override, rather than the rotation, put them on call. */
+  override: boolean;
+  /** When this person's shift (or override) ends; null if nobody is on call. */
+  until: string | null;
+}
+
+export interface AlertDto {
+  id: string;
+  source: AlertSource;
+  dedupKey: string;
+  status: AlertStatus;
+  title: string;
+  severity: Severity;
+  service: string;
+  incident: string | null;
+  /** How many times the sender has posted it. */
+  occurrences: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
 }
 
 /** Single-item responses are wrapped the same way lists are: `{ data }`. */

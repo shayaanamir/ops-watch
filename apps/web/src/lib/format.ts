@@ -25,6 +25,20 @@ export function timeAgo(iso: string, now = Date.now()): string {
   return 'just now';
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** An ISO time as a `datetime-local` input value ("2026-12-20T09:30"), in local time. */
+export function toLocalInput(iso: string | Date): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** A `datetime-local` value back to ISO; empty or invalid stays as given for validation. */
+export function fromLocalInput(value: string): string {
+  const d = new Date(value);
+  return value && !Number.isNaN(d.getTime()) ? d.toISOString() : value;
+}
+
 /** "Payments Team" → "payments-team". */
 export function slugify(text: string): string {
   return text

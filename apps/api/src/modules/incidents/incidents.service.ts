@@ -19,6 +19,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../errors/AppError';
+import { cancelEscalation, escalateNow, startEscalation } from '../../jobs/escalation';
 import { broadcast, emitToOrg } from '../../realtime/emitter';
 import { escapeRegex } from '../../utils/escapeRegex';
 import { pageMeta, skipFor } from '../../utils/pagination';
@@ -30,7 +31,7 @@ import { loadUserSummaries } from '../users/userSummaries';
 import { nextSequence } from './counter.model';
 import { IncidentModel, type IIncident, type IncidentDocument } from './incident.model';
 import { toIncidentDto, toIncidentDtos } from './incidents.dto';
-import { addTimelineEvent } from './timeline.service';
+import { addTimelineEvent, type TimelineEntry } from './timeline.service';
 
 type Actor = Express.AuthenticatedUser;
 
@@ -95,6 +96,8 @@ async function assertServicesExist(serviceIds: string[]) {
 
 export interface CreateIncidentOptions {
   source?: IncidentSource;
+  /** A second timeline entry saying where the incident came from, e.g. which alert. */
+  origin?: Omit<TimelineEntry, 'incident'>;
 }
 
 /** Any signed-in user may declare an incident; `actor` is null when an alert raises it. */
@@ -126,8 +129,20 @@ export async function createIncident(
     message: `Declared ${incident.severity}: ${incident.title}`,
     payload: { severity: incident.severity, source: incident.source },
   });
+  if (options.origin) {
+    await addTimelineEvent({ incident: incident._id, ...options.origin });
+  }
   await announce(incident, REALTIME_EVENTS.incidentCreated);
+  // Pages whoever is on call, and starts the clock on escalation.
+  await startEscalation(incident);
   return incident;
+}
+
+/** Any open incident's team responders (or an admin) can escalate it ahead of schedule. */
+export async function escalateIncident(id: string, actor: Actor): Promise<IncidentDocument> {
+  const { incident } = await getIncidentForChange(id, actor);
+  await escalateNow(incident, actor.id);
+  return getIncident(id);
 }
 
 const ids = (list: readonly unknown[]) => list.map(String).sort();
@@ -250,6 +265,8 @@ export async function changeStatus(
     message: `Status changed from ${from} to ${to}${note ? `: ${note}` : ''}`,
     payload: { from, to, ...(note ? { note } : {}) },
   });
+  // Someone has it now: stop paging. (A job that slips through checks the status itself.)
+  if (from === 'triggered') await cancelEscalation(updated.id as string);
   await announce(updated, REALTIME_EVENTS.incidentUpdated);
   return updated;
 }
