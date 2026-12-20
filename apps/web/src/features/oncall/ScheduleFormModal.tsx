@@ -173,7 +173,7 @@ function ScheduleForm({ onClose, schedule, teams }: Omit<Props, 'open'>) {
             onChange={(e) => set('name', e.target.value)}
           />
           {schedule ? (
-            <TextField label="Team" value={schedule.team.name} disabled />
+            <TextField label="Team" value={schedule.team.name} readOnly disabled />
           ) : (
             <SelectField
               label="Team"

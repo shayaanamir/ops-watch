@@ -1,4 +1,5 @@
 import type {
+  AlertDto,
   CreateIncidentInput,
   IncidentDto,
   IncidentStatus,
@@ -147,6 +148,19 @@ export function useChangeStatus(id: string) {
       (await api.patch<ItemResponse<IncidentDto>>(`/incidents/${id}/status`, { status, note })).data
         .data,
   );
+}
+
+export function useEscalate(id: string) {
+  return useIncidentMutation(
+    async () => (await api.post<ItemResponse<IncidentDto>>(`/incidents/${id}/escalate`)).data.data,
+  );
+}
+
+export function useIncidentAlerts(id: string) {
+  return useQuery({
+    queryKey: queryKeys.incidentAlerts(id),
+    queryFn: async () => (await api.get<ItemResponse<AlertDto[]>>(`/incidents/${id}/alerts`)).data.data,
+  });
 }
 
 export function useAddNote(id: string) {

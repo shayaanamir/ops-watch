@@ -8,6 +8,7 @@ import { RequireAdmin, RequireAuth } from '../features/auth/RouteGuards';
 import { NotFoundPage } from '../features/home/NotFoundPage';
 import { DashboardPage } from '../features/incidents/DashboardPage';
 import { IncidentDetailPage } from '../features/incidents/IncidentDetailPage';
+import { OnCallPage } from '../features/oncall/OnCallPage';
 import { ServicesPage } from '../features/services/ServicesPage';
 import { TeamDetailPage } from '../features/teams/TeamDetailPage';
 import { TeamsPage } from '../features/teams/TeamsPage';
@@ -26,6 +27,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'incidents/:id', element: <IncidentDetailPage /> },
+          { path: 'oncall', element: <OnCallPage /> },
           { path: 'services', element: <ServicesPage /> },
           { path: 'teams', element: <TeamsPage /> },
           { path: 'teams/:id', element: <TeamDetailPage /> },
