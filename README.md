@@ -24,6 +24,51 @@ Built with the MERN stack in TypeScript: MongoDB, Express, React and Node.js.
 - **Accounts**: email and password sign-in, admin user management, and an audit log of
   security-relevant changes.
 
+## Screenshots
+
+The incident dashboard updates live. Here, INC-5 was opened by a webhook alert.
+
+![Incident dashboard](docs/screenshots/02-dashboard.png)
+
+An incident raised by an alert: the on-call engineer was paged, the repeat alert was
+attached instead of opening a second incident, and the responder's notes are on the timeline.
+
+![Incident detail with timeline and alerts](docs/screenshots/03-incident-detail.png)
+
+A resolved incident with its published postmortem and action items.
+
+![Resolved incident with postmortem](docs/screenshots/04-incident-resolved.png)
+
+<details>
+<summary>More screens: on-call, services, teams, audit log, login</summary>
+
+![On-call schedules and escalation policies](docs/screenshots/05-oncall.png)
+
+![Services](docs/screenshots/06-services.png)
+
+![Team members and services](docs/screenshots/07-team.png)
+
+![Audit log](docs/screenshots/09-audit-log.png)
+
+![Login](docs/screenshots/01-login.png)
+
+</details>
+
+The screenshots use made-up demo data.
+
+## Technologies used
+
+| Layer         | Technologies                                                                          |
+| ------------- | ------------------------------------------------------------------------------------- |
+| Database      | MongoDB 7, Mongoose 9                                                                 |
+| Backend       | Node.js 22, Express 5, socket.io 4, Agenda 6 (scheduled jobs), zod 4, pino, helmet    |
+| Auth          | JSON Web Tokens (jsonwebtoken), bcryptjs, httpOnly refresh-token cookies              |
+| Frontend      | React 19, Vite 7, React Router 7, TanStack Query 5, Tailwind CSS 4, socket.io-client  |
+| Shared        | TypeScript 5 throughout, zod schemas in `packages/shared`                             |
+| Testing       | Vitest, Supertest, mongodb-memory-server, Testing Library, jsdom                      |
+| Tooling       | npm workspaces, tsx, tsup, ESLint 9, Prettier, Docker Compose (local MongoDB)         |
+| AI assistance | Code0 VS Code extension (see [AI development with Code0](#ai-development-with-code0)) |
+
 ## Architecture
 
 ```
@@ -78,6 +123,14 @@ Sign in with the `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` you set.
 If an account with that email already exists and is not an admin, the seed script stops.
 `npm run seed:admin -w @opswatch/api -- --promote-existing` makes it an admin, sets its
 password to `SEED_ADMIN_PASSWORD` and signs it out everywhere.
+
+### Running the application
+
+| What                      | Command                                            | Where                                                  |
+| ------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
+| Development (API and web) | `npm run dev`                                      | Web: http://localhost:5173, API: http://localhost:4000 |
+| Production build          | `npm run build`, then `npm start -w @opswatch/api` | API on `PORT`; serve `apps/web/dist` as static files   |
+| Health checks             | `curl http://localhost:4000/health` and `/ready`   | `/ready` returns 503 until MongoDB is connected        |
 
 To try it out:
 
@@ -294,3 +347,75 @@ If a first run times out while MongoDB downloads, run it again.
   browser.
 - One on-call schedule per team.
 - Every signed-in user can see every incident.
+
+## AI development with Code0
+
+I built OpsWatch with the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0).
+I worked plan-first. I described the product, made the main technical decisions, and
+approved a written plan. Code0 then carried out the plan as 16 tasks, each committed on its
+own (the commits on `dev` name their Code0 task). I reviewed each pull request before
+merging it. `.code0/tasks/` in this repository links the work back to the plan.
+
+### Where I used Code0
+
+**1. Planning the architecture and data model**
+
+- **What Code0 did:** It turned my brief into a plan covering the monorepo layout, the ten
+  Mongoose models and their indexes, the route → controller → service → model layering, a
+  single error format, middleware order and the incident lifecycle. It listed the risks.
+- **My decisions:** TypeScript instead of JavaScript. Live updates and alert webhooks in
+  the first version instead of later. Agenda for escalation jobs instead of BullMQ, so the
+  app needs only MongoDB and no Redis.
+- **Outcome:** The plan became 16 tasks across five pull requests (#1–#5).
+
+**2. Building the incidents API and live updates**
+
+- **What Code0 did:** It wrote the incident service. It defined the status transitions
+  once in `packages/shared` and enforced them in the service. Every change writes a
+  timeline entry and sends a socket.io event. Browsers join `org`, `user:<id>` and
+  `incident:<id>` rooms.
+- **Checked by:** `incidentLifecycle.test.ts`, `incidents.test.ts`, `socket.test.ts` and
+  `SocketProvider.test.tsx`.
+- **Outcome:** Incidents move through a fixed lifecycle, and every signed-in browser sees
+  changes without polling.
+
+**3. Alert ingestion and escalation (database integration)**
+
+- **What Code0 did:** It built the webhook endpoints. Alerts are upserted on
+  `(source, dedupKey)`, so a repeat alert attaches to the open incident. Agenda jobs page
+  the next person in the escalation policy when nobody acknowledges.
+- **Checked by:** `alerts.test.ts`, which includes duplicate alerts arriving at the same
+  time, and `escalation.test.ts`, which runs a real Agenda job. I also sent signed and
+  Alertmanager alerts by hand and watched escalation fire after 60 seconds.
+- **Outcome:** One incident per alert, even when deliveries race, and automatic escalation.
+
+**4. Security review and fixes**
+
+- **What Code0 did:** Its Security Reviewer checked the auth, webhook, CORS and realtime
+  code and rated each finding. PR #5 fixed them:
+  - signed webhooks can't be replayed (`replay.ts`)
+  - runbook links must be `http(s)`, so a `javascript:` URL can't run (`safeUrl.ts`)
+  - live connections close when their token expires, on logout and on deactivation
+  - stricter rate limits keyed per IP and per email
+  - registration modes (`open`, `domain`, `closed`)
+  - Docker's MongoDB listens on 127.0.0.1 only
+- **Checked by:** New tests for each fix. In a manual end-to-end run, replayed, unsigned
+  and tampered webhook requests were refused, and logging out disconnected the socket.
+- **Outcome:** The issues listed above are fixed. The trade-offs that remain are written up
+  in [Security notes](#security-notes).
+
+**5. Testing and verification**
+
+- **What Code0 did:** It wrote tests alongside each task, all against a real in-memory
+  MongoDB rather than mocks. It ran typecheck, lint, tests and build as a final
+  "Full verification" task.
+- **Checked by:** `npm test` (34 test files across shared, API and web), plus a manual
+  end-to-end run of `dev` in which 24 of 24 checks passed.
+- **Outcome:** Every major workflow has an automated test: auth, permissions, incidents,
+  postmortems, on-call rotation, webhooks, escalation and live updates.
+
+### What I took from it
+
+Planning first, with my decisions written down, kept the generated code consistent across
+16 tasks. Separate commits and pull requests per task kept each change small enough to
+review. A dedicated security pass found problems that the feature work had missed.
