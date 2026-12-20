@@ -12,6 +12,7 @@ import {
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { validate } from '../../middleware/validate';
+import { incidentAlerts } from '../alerts/alerts.routes';
 import { postmortemsRouter } from '../postmortems/postmortems.routes';
 import * as controller from './incidents.controller';
 
@@ -55,4 +56,5 @@ incidentsRouter.post(
   validate({ params: idParamsSchema, body: addTimelineNoteSchema }),
   controller.addNote,
 );
+incidentsRouter.get('/:id/alerts', validate({ params: idParamsSchema }), incidentAlerts);
 incidentsRouter.use('/:id/postmortem', validate({ params: idParamsSchema }), postmortemsRouter);

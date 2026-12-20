@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { integrationsRouter } from './modules/alerts/alerts.routes';
 import { auditRouter } from './modules/audit/audit.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { incidentsRouter } from './modules/incidents/incidents.routes';
@@ -17,3 +18,4 @@ apiRouter.use('/services', servicesRouter);
 apiRouter.use('/incidents', incidentsRouter);
 apiRouter.use('/audit-logs', auditRouter);
 apiRouter.use('/oncall', oncallRouter);
+apiRouter.use('/integrations', integrationsRouter);

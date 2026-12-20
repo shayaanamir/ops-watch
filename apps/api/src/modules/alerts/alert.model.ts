@@ -45,7 +45,8 @@ const alertSchema = new Schema<IAlert>(
     service: { type: Schema.Types.ObjectId, ref: 'Service', required: true },
     incident: { type: Schema.Types.ObjectId, ref: 'Incident', default: null },
     opening: { type: Boolean, default: false },
-    occurrences: { type: Number, default: 1 },
+    // No default: the ingest upsert's `$inc` sets it (to 1 on first arrival).
+    occurrences: { type: Number, required: true },
     firstSeenAt: { type: Date, required: true },
     lastSeenAt: { type: Date, required: true },
     payload: { type: Schema.Types.Mixed, default: {} },
