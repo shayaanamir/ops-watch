@@ -9,8 +9,8 @@ export default defineConfig({
       NODE_ENV: 'test',
       JWT_ACCESS_SECRET: 'test-access-secret-that-is-at-least-32-chars',
       CORS_ORIGINS: 'http://localhost:5173',
-      WEBHOOK_SECRET_GENERIC: 'test-generic-secret',
-      WEBHOOK_SECRET_ALERTMANAGER: 'test-alertmanager-secret',
+      WEBHOOK_SECRET_GENERIC: 'test-generic-secret-that-is-at-least-32-chars',
+      WEBHOOK_SECRET_ALERTMANAGER: 'test-alertmanager-secret-at-least-32-chars',
     },
     // Starting an in-memory MongoDB can be slow, especially the first (downloading) run.
     hookTimeout: 120_000,

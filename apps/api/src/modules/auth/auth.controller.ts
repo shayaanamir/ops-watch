@@ -1,6 +1,7 @@
 import type { AuthResponse } from '@opswatch/shared';
 import type { Request, RequestHandler, Response } from 'express';
 import { currentUser } from '../../middleware/authenticate';
+import { disconnectUser } from '../../realtime/emitter';
 import { toAuthUser } from '../users/user.model';
 import { getUser } from '../users/users.service';
 import * as authService from './auth.service';
@@ -40,7 +41,10 @@ export const refresh: RequestHandler = async (req, res) => {
 };
 
 export const logout: RequestHandler = async (req, res) => {
-  await authService.logout(refreshCookie(req));
+  const userId = await authService.logout(refreshCookie(req));
+  // Sockets authenticated with this user's access token would otherwise stay open until
+  // it expires. Other tabs of the same user are closed too; they reconnect if still signed in.
+  if (userId) disconnectUser(userId);
   res.clearCookie(REFRESH_COOKIE, clearRefreshCookieOptions());
   res.status(204).end();
 };

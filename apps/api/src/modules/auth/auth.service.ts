@@ -1,7 +1,8 @@
 import type { LoginInput, RegisterInput } from '@opswatch/shared';
 import type { Types } from 'mongoose';
+import { env } from '../../config/env';
 import { logger } from '../../config/logger';
-import { UnauthorizedError } from '../../errors/AppError';
+import { ConflictError, ForbiddenError, UnauthorizedError } from '../../errors/AppError';
 import { recordAudit } from '../audit/audit.service';
 import { UserModel, type UserDocument } from '../users/user.model';
 import { hashPassword, verifyPassword } from './password';
@@ -27,6 +28,8 @@ export interface Session {
 
 const INVALID_CREDENTIALS = 'Invalid email or password';
 const NO_SESSION = 'No active session, please log in';
+const REGISTRATION_FAILED =
+  'Could not create an account with these details. If you already have one, log in instead.';
 
 async function issueSession(
   user: UserDocument,
@@ -48,14 +51,40 @@ async function issueSession(
   };
 }
 
-/** Self-service sign-up. New accounts are always plain members. */
+/** Whether REGISTRATION_MODE lets this address sign itself up. */
+export function registrationAllowed(email: string): boolean {
+  if (env.REGISTRATION_MODE === 'open') return true;
+  if (env.REGISTRATION_MODE === 'closed') return false;
+  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+  return env.REGISTRATION_DOMAINS.includes(domain);
+}
+
+function isDuplicateKey(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 11000;
+}
+
+/** Self-service sign-up, as REGISTRATION_MODE allows. New accounts are always plain members. */
 export async function register(input: RegisterInput, client: ClientInfo): Promise<Session> {
-  const user = await UserModel.create({
-    name: input.name,
-    email: input.email,
-    passwordHash: await hashPassword(input.password),
-    globalRole: 'member',
-  });
+  if (!registrationAllowed(input.email)) {
+    throw new ForbiddenError(
+      env.REGISTRATION_MODE === 'closed'
+        ? 'Sign-up is disabled; ask an administrator for an account'
+        : 'Sign-up is limited to approved email domains',
+    );
+  }
+  let user: UserDocument;
+  try {
+    user = await UserModel.create({
+      name: input.name,
+      email: input.email,
+      passwordHash: await hashPassword(input.password),
+      globalRole: 'member',
+    });
+  } catch (err) {
+    // Not "this email exists": the message gives nothing to confirm an address with.
+    if (isDuplicateKey(err)) throw new ConflictError(REGISTRATION_FAILED);
+    throw err;
+  }
   await recordAudit(
     { actorId: user.id as string, ip: client.ip },
     { action: 'user.registered', entity: 'User', entityId: user.id as string },
@@ -124,12 +153,17 @@ export async function refresh(token: string | undefined, client: ClientInfo): Pr
   };
 }
 
-export async function logout(token: string | undefined): Promise<void> {
-  if (!token) return;
-  await RefreshTokenModel.updateOne(
+/**
+ * Ends the session the refresh token belongs to, and returns its user so their live
+ * connections can be closed too. Returns null for a missing or unknown token.
+ */
+export async function logout(token: string | undefined): Promise<string | null> {
+  if (!token) return null;
+  const stored = await RefreshTokenModel.findOneAndUpdate(
     { tokenHash: hashToken(token), revokedAt: null },
     { revokedAt: new Date() },
   );
+  return stored ? String(stored.user) : null;
 }
 
 async function revokeFamily(family: string): Promise<void> {

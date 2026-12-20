@@ -151,13 +151,33 @@ describe('seedAdmin', () => {
     expect(await UserModel.countDocuments({ email: input.email, globalRole: 'admin' })).toBe(1);
   });
 
-  it('promotes an existing member without touching their password', async () => {
-    const existing = await createTestUser({ email: input.email });
-    expect(await seedAdmin(input)).toBe('promoted');
+  it('refuses to take over an existing account unless told to', async () => {
+    await createTestUser({ email: input.email });
+    expect(await seedAdmin(input)).toBe('refused');
+    expect((await UserModel.findOne({ email: input.email }))?.globalRole).toBe('member');
+  });
+
+  it('when told to, promotes the account, resets its password and ends its sessions', async () => {
+    const existing = await createTestUser({ email: input.email, password: 'squatter12345' });
+    const squatter = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: input.email, password: existing.password });
+    expect(squatter.status).toBe(200);
+
+    expect(await seedAdmin(input, { promoteExisting: true })).toBe('promoted');
+
+    const oldPassword = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: input.email, password: existing.password });
+    expect(oldPassword.status).toBe(401);
+    const oldSession = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', refreshCookie(squatter));
+    expect(oldSession.status).toBe(401);
 
     const login = await request(app)
       .post('/api/v1/auth/login')
-      .send({ email: input.email, password: existing.password });
+      .send({ email: input.email, password: input.password });
     expect(login.status).toBe(200);
     expect(login.body.user.globalRole).toBe('admin');
   });

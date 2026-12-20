@@ -1,6 +1,7 @@
 /**
  * Creates the first admin account from SEED_ADMIN_* in .env.
  *   npm run seed:admin -w @opswatch/api
+ *   npm run seed:admin -w @opswatch/api -- --promote-existing   (take over an existing account)
  */
 import { emailSchema, passwordSchema } from '@opswatch/shared';
 import { z } from 'zod';
@@ -25,14 +26,20 @@ async function main(): Promise<void> {
 
   await connectDb(env.MONGODB_URI);
   try {
-    const result = await seedAdmin({
-      name: SEED_ADMIN_NAME,
-      email: SEED_ADMIN_EMAIL,
-      password: SEED_ADMIN_PASSWORD,
-    });
+    const result = await seedAdmin(
+      { name: SEED_ADMIN_NAME, email: SEED_ADMIN_EMAIL, password: SEED_ADMIN_PASSWORD },
+      { promoteExisting: process.argv.includes('--promote-existing') },
+    );
+    if (result === 'refused') {
+      throw new Error(
+        `An account with ${SEED_ADMIN_EMAIL} already exists and is not an active admin. ` +
+          'To make it the admin, run again with --promote-existing: its password becomes ' +
+          'SEED_ADMIN_PASSWORD and it is signed out everywhere.',
+      );
+    }
     const messages = {
       created: 'Admin account created',
-      promoted: 'Existing account promoted to active admin (password unchanged)',
+      promoted: 'Existing account promoted to admin; password reset and sessions ended',
       unchanged: 'Admin account already exists; nothing to do',
     } as const;
     logger.info({ email: SEED_ADMIN_EMAIL }, messages[result]);

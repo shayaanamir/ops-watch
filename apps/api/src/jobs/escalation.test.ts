@@ -1,3 +1,4 @@
+import type { TimelineEventType } from '@opswatch/shared';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -78,7 +79,7 @@ async function declare(ctx: Ctx) {
   return res.body.data.id as string;
 }
 
-const messages = async (incident: string, type = 'escalation') =>
+const messages = async (incident: string, type: TimelineEventType = 'escalation') =>
   (await TimelineEventModel.find({ incident, type }).sort({ createdAt: 1, _id: 1 })).map(
     (e) => e.message,
   );

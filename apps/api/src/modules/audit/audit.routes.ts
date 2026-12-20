@@ -4,7 +4,7 @@ import {
   type ListAuditLogsQuery,
 } from '@opswatch/shared';
 import { Router, type RequestHandler } from 'express';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
 import { validate } from '../../middleware/validate';
@@ -14,7 +14,7 @@ import { AuditLogModel, type IAuditLog } from './auditLog.model';
 
 const list: RequestHandler = async (req, res) => {
   const query = req.query as unknown as ListAuditLogsQuery;
-  const filter: FilterQuery<IAuditLog> = {};
+  const filter: QueryFilter<IAuditLog> = {};
   if (query.entity) filter.entity = query.entity;
   if (query.entityId) filter.entityId = query.entityId;
   if (query.actor) filter.actor = query.actor;

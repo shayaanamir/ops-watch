@@ -7,7 +7,7 @@ import type {
   TeamRole,
   UpdateTeamInput,
 } from '@opswatch/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { ConflictError, NotFoundError } from '../../errors/AppError';
 import { escapeRegex } from '../../utils/escapeRegex';
 import { pageMeta, skipFor } from '../../utils/pagination';
@@ -44,7 +44,7 @@ export async function listTeams(
   query: ListTeamsQuery,
   viewer: Express.AuthenticatedUser,
 ): Promise<Paginated<TeamDto>> {
-  const filter: FilterQuery<ITeam> = {};
+  const filter: QueryFilter<ITeam> = {};
   if (query.mine) filter['members.user'] = viewer.id;
   if (query.q) {
     const pattern = new RegExp(escapeRegex(query.q), 'i');

@@ -6,7 +6,7 @@ import type {
   TeamSummary,
   UpdateServiceInput,
 } from '@opswatch/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { NotFoundError } from '../../errors/AppError';
 import { escapeRegex } from '../../utils/escapeRegex';
 import { pageMeta, skipFor } from '../../utils/pagination';
@@ -40,7 +40,7 @@ export async function toServiceDto(service: ServiceDocument): Promise<ServiceDto
 }
 
 export async function listServices(query: ListServicesQuery): Promise<Paginated<ServiceDto>> {
-  const filter: FilterQuery<IService> = {};
+  const filter: QueryFilter<IService> = {};
   if (query.team) filter.team = query.team;
   if (query.status) filter.status = query.status;
   if (query.q) filter.name = new RegExp(escapeRegex(query.q), 'i');

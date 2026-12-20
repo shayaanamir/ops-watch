@@ -7,7 +7,7 @@ import {
   type TeamSummary,
   type UpdateOnCallScheduleInput,
 } from '@opswatch/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { ConflictError, NotFoundError, ValidationError } from '../../errors/AppError';
 import { diffFields, recordAudit, type AuditContext } from '../audit/audit.service';
 import { TeamModel, type TeamDocument } from '../teams/team.model';
@@ -23,7 +23,8 @@ import { whoIsOnCall, type OnCallAt } from './rotation';
 
 type Actor = Express.AuthenticatedUser;
 
-const teamSummary = (t: TeamDocument): TeamSummary => ({
+/** Takes a full team or one loaded with just `name` and `slug`. */
+const teamSummary = (t: { id?: unknown; name: string; slug: string }): TeamSummary => ({
   id: t.id as string,
   name: t.name,
   slug: t.slug,
@@ -76,7 +77,7 @@ export async function toScheduleDto(schedule: OnCallScheduleDocument): Promise<O
 
 /** Everyone signed in can see schedules: knowing who to call is the point. */
 export async function listSchedules(query: ListOnCallSchedulesQuery): Promise<OnCallScheduleDto[]> {
-  const filter: FilterQuery<IOnCallSchedule> = {};
+  const filter: QueryFilter<IOnCallSchedule> = {};
   if (query.team) filter.team = query.team;
   const schedules = await OnCallScheduleModel.find(filter).sort({ name: 1 }).limit(500);
   return toScheduleDtos(schedules);

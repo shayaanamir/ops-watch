@@ -22,16 +22,16 @@ export function signAccessToken(user: { id: string; globalRole: GlobalRole }): s
 }
 
 /** Throws jsonwebtoken's errors (mapped to 401 by the error handler) on a bad or expired token. */
-export function verifyAccessToken(token: string): { userId: string } {
+export function verifyAccessToken(token: string): { userId: string; expiresAt: Date } {
   const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
     algorithms: ['HS256'],
     issuer: JWT_ISSUER,
     audience: JWT_AUDIENCE,
   });
-  if (typeof payload === 'string' || !payload.sub) {
+  if (typeof payload === 'string' || !payload.sub || typeof payload.exp !== 'number') {
     throw new UnauthorizedError('Invalid access token');
   }
-  return { userId: payload.sub };
+  return { userId: payload.sub, expiresAt: new Date(payload.exp * 1000) };
 }
 
 export function generateRefreshToken(): string {

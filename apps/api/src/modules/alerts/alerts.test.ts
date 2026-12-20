@@ -34,12 +34,19 @@ async function setup() {
   return { responder, teamId: team.id as string, serviceId: service.id as string };
 }
 
-const now = () => String(Math.floor(Date.now() / 1000));
+// Each signature is accepted once, so every send gets its own timestamp, as a real
+// sender's separate deliveries would: never one handed out before, counting down from
+// now (a file sends far fewer than the 300 the five-minute window allows).
+let lastTimestamp = Infinity;
+function freshTimestamp(): string {
+  lastTimestamp = Math.min(Math.floor(Date.now() / 1000), lastTimestamp - 1);
+  return String(lastTimestamp);
+}
 
 /** Posts a generic alert signed the way a sender would sign it. */
 function sendGeneric(
   body: object | string,
-  { secret = GENERIC_SECRET, timestamp = now(), tamper = false } = {},
+  { secret = GENERIC_SECRET, timestamp = freshTimestamp(), tamper = false } = {},
 ) {
   const raw = typeof body === 'string' ? body : JSON.stringify(body);
   const signature = signGeneric(secret, timestamp, raw);
@@ -182,11 +189,36 @@ describe('webhook authentication', () => {
 
   it('refuses replays older than five minutes, and timestamps far in the future', async () => {
     await setup();
+    // A margin either side of the 300s window: seconds pass between here and the check.
     const t = Math.floor(Date.now() / 1000);
-    expectRefused(await sendGeneric(alert(), { timestamp: String(t - 301) }));
-    expectRefused(await sendGeneric(alert(), { timestamp: String(t + 301) }));
+    expectRefused(await sendGeneric(alert(), { timestamp: String(t - 310) }));
+    expectRefused(await sendGeneric(alert(), { timestamp: String(t + 310) }));
     expectRefused(await sendGeneric(alert(), { timestamp: 'yesterday' }));
     expect((await sendGeneric(alert(), { timestamp: String(t - 250) })).status).toBe(202);
+  });
+
+  it('accepts each signed request once', async () => {
+    await setup();
+    const timestamp = freshTimestamp();
+    expect((await sendGeneric(alert(), { timestamp })).status).toBe(202);
+    expectRefused(await sendGeneric(alert(), { timestamp }));
+    expect((await AlertModel.findOne({ dedupKey: 'gw-5xx' }))!.occurrences).toBe(1);
+
+    // Identical requests racing: exactly one gets through.
+    const t2 = freshTimestamp();
+    const raced = await Promise.all([1, 2, 3].map(() => sendGeneric(alert(), { timestamp: t2 })));
+    expect(raced.map((r) => r.status).sort()).toEqual([202, 401, 401]);
+  });
+
+  it('lets a sender retry a delivery that failed', async () => {
+    await setup();
+    const timestamp = freshTimestamp();
+    const body = alert({ service: 'billing' });
+    expect((await sendGeneric(body, { timestamp })).status).toBe(422);
+    // Same signed request again, after the service has been added.
+    const team = await TeamModel.findOne();
+    await ServiceModel.create({ name: 'billing', team: team!._id });
+    expect((await sendGeneric(body, { timestamp })).status).toBe(202);
   });
 
   it('accepts nothing for a source with no secret configured', async () => {
@@ -257,6 +289,27 @@ describe('Alertmanager webhook', () => {
     expect(res.status).toBe(422);
     expect(res.body.error.details).toEqual([{ path: 'service', message: 'Missing service name' }]);
     expect(await IncidentModel.countDocuments()).toBe(0);
+  });
+
+  it('refuses a delivery of more than 100 alerts, processing none of it', async () => {
+    await setup();
+    const alerts = Array.from({ length: 101 }, (_, i) => ({
+      ...payload.alerts[1],
+      fingerprint: `fp-${i}`,
+    }));
+    const res = await send({ ...payload, alerts });
+    expect(res.status).toBe(400);
+    expect(await AlertModel.countDocuments()).toBe(0);
+    expect((await send({ ...payload, alerts: alerts.slice(0, 100) })).status).toBe(202);
+  });
+
+  it('maps labels named like Object.prototype members to the default', () => {
+    expect(['constructor', '__proto__', 'toString', 'hasOwnProperty'].map(mapSeverity)).toEqual([
+      'SEV3',
+      'SEV3',
+      'SEV3',
+      'SEV3',
+    ]);
   });
 
   it('maps severity labels', () => {

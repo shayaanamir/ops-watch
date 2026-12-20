@@ -19,25 +19,27 @@ export interface NormalizedAlert {
   payload: Record<string, unknown>;
 }
 
-const SEVERITY_LABELS: Record<string, Severity> = {
-  critical: 'SEV1',
-  page: 'SEV1',
-  sev1: 'SEV1',
-  high: 'SEV2',
-  major: 'SEV2',
-  error: 'SEV2',
-  sev2: 'SEV2',
-  warning: 'SEV3',
-  medium: 'SEV3',
-  sev3: 'SEV3',
-  info: 'SEV4',
-  low: 'SEV4',
-  sev4: 'SEV4',
-};
+// A Map, not an object literal: a label such as "constructor" or "__proto__" must not
+// find something inherited from Object.prototype.
+const SEVERITY_LABELS = new Map<string, Severity>([
+  ['critical', 'SEV1'],
+  ['page', 'SEV1'],
+  ['sev1', 'SEV1'],
+  ['high', 'SEV2'],
+  ['major', 'SEV2'],
+  ['error', 'SEV2'],
+  ['sev2', 'SEV2'],
+  ['warning', 'SEV3'],
+  ['medium', 'SEV3'],
+  ['sev3', 'SEV3'],
+  ['info', 'SEV4'],
+  ['low', 'SEV4'],
+  ['sev4', 'SEV4'],
+]);
 
 /** Alertmanager's `severity` label to an OpsWatch severity; unknown or missing is SEV3. */
 export function mapSeverity(label: string | undefined): Severity {
-  return SEVERITY_LABELS[label?.trim().toLowerCase() ?? ''] ?? 'SEV3';
+  return SEVERITY_LABELS.get(label?.trim().toLowerCase() ?? '') ?? 'SEV3';
 }
 
 /**

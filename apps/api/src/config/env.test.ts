@@ -29,4 +29,40 @@ describe('parseEnv', () => {
       }),
     ).toThrow(/JWT_ACCESS_SECRET: Replace the example value/);
   });
+
+  it('requires webhook secrets of at least 32 characters, but allows leaving them unset', () => {
+    expect(() => parseEnv({ JWT_ACCESS_SECRET: secret, WEBHOOK_SECRET_GENERIC: 'short' })).toThrow(
+      /WEBHOOK_SECRET_GENERIC: Must be at least 32 characters/,
+    );
+    expect(parseEnv({ JWT_ACCESS_SECRET: secret, WEBHOOK_SECRET_GENERIC: '' }))
+      .toHaveProperty('WEBHOOK_SECRET_GENERIC', undefined);
+    expect(parseEnv({ JWT_ACCESS_SECRET: secret, WEBHOOK_SECRET_ALERTMANAGER: secret }))
+      .toHaveProperty('WEBHOOK_SECRET_ALERTMANAGER', secret);
+  });
+
+  it('refuses the example webhook secret in production', () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: secret,
+        WEBHOOK_SECRET_GENERIC: 'change-me-to-a-random-string-of-at-least-32-chars',
+      }),
+    ).toThrow(/WEBHOOK_SECRET_GENERIC: Replace the example value/);
+  });
+
+  it('defaults registration to open and parses allowed domains', () => {
+    expect(parseEnv({ JWT_ACCESS_SECRET: secret }).REGISTRATION_MODE).toBe('open');
+    const env = parseEnv({
+      JWT_ACCESS_SECRET: secret,
+      REGISTRATION_MODE: 'domain',
+      REGISTRATION_DOMAINS: ' Example.com, @corp.test ,',
+    });
+    expect(env.REGISTRATION_DOMAINS).toEqual(['example.com', 'corp.test']);
+  });
+
+  it('requires domains when registration is limited to domains', () => {
+    expect(() => parseEnv({ JWT_ACCESS_SECRET: secret, REGISTRATION_MODE: 'domain' })).toThrow(
+      /REGISTRATION_DOMAINS: List at least one domain/,
+    );
+  });
 });

@@ -6,9 +6,11 @@ import { io as connect, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
-import { signAccessToken } from '../modules/auth/tokens';
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env';
+import { JWT_AUDIENCE, JWT_ISSUER, signAccessToken } from '../modules/auth/tokens';
 import { TeamModel } from '../modules/teams/team.model';
-import { bearer, createTestUser } from '../test/auth';
+import { bearer, createTestUser, refreshCookie } from '../test/auth';
 import { useTestDatabase } from '../test/db';
 import { isRealtimeActive } from './emitter';
 import { startRealtime, stopRealtime } from './socket';
@@ -167,6 +169,37 @@ describe('realtime gateway', () => {
       .set(bearer(admin.token))
       .send({ isActive: false });
     expect(res.status).toBe(200);
+    expect(await dropped).toBe('io server disconnect');
+  });
+
+  it('closes the connection when the token that opened it expires', async () => {
+    const member = await createTestUser();
+    const shortLived = jwt.sign({ role: 'member' }, env.JWT_ACCESS_SECRET, {
+      subject: member.id,
+      expiresIn: 2,
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+      algorithm: 'HS256',
+    });
+    const socket = client(shortLived);
+    await connected(socket);
+    expect(await next<string>(socket, 'disconnect')).toBe('io server disconnect');
+  });
+
+  it('disconnects the user when they log out', async () => {
+    const member = await createTestUser();
+    const login = await request(http)
+      .post('/api/v1/auth/login')
+      .send({ email: member.user.email, password: member.password });
+    expect(login.status).toBe(200);
+    const socket = client(login.body.accessToken as string);
+    await connected(socket);
+
+    const dropped = next<string>(socket, 'disconnect');
+    const res = await request(http)
+      .post('/api/v1/auth/logout')
+      .set('Cookie', refreshCookie(login));
+    expect(res.status).toBe(204);
     expect(await dropped).toBe('io server disconnect');
   });
 
