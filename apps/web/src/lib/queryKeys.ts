@@ -12,5 +12,8 @@ export const queryKeys = {
   incident: (id: string) => ['incidents', 'detail', id] as const,
   timeline: (id: string) => ['incidents', 'timeline', id] as const,
   postmortem: (id: string) => ['incidents', 'postmortem', id] as const,
+  incidentAlerts: (id: string) => ['incidents', 'alerts', id] as const,
   auditLogs: (params: object) => ['audit-logs', params] as const,
+  schedules: () => ['oncall', 'schedules'] as const,
+  onCallNow: (teamId: string) => ['oncall', 'current', teamId] as const,
 };

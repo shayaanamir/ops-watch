@@ -46,6 +46,7 @@ incidentsRouter.post(
   validate({ params: idParamsSchema, body: incidentActionSchema }),
   controller.resolve,
 );
+incidentsRouter.post('/:id/escalate', validate({ params: idParamsSchema }), controller.escalate);
 incidentsRouter.get(
   '/:id/timeline',
   validate({ params: idParamsSchema, query: listTimelineQuerySchema }),

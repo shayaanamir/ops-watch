@@ -129,14 +129,15 @@ async function processAlert(
         assignees: [],
       },
       null,
-      { source: 'alert' },
+      {
+        source: 'alert',
+        origin: {
+          type: 'alert',
+          message: `Raised by a ${source} alert on ${service.name}`,
+          payload: { source, dedupKey: input.dedupKey },
+        },
+      },
     );
-    await addTimelineEvent({
-      incident: incident._id,
-      type: 'alert',
-      message: `Raised by a ${source} alert on ${service.name}`,
-      payload: { source, dedupKey: input.dedupKey },
-    });
     await alert.updateOne({ incident: incident._id, opening: false });
     return result('created', incident.id as string);
   } catch (err) {

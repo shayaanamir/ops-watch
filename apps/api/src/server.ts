@@ -3,6 +3,7 @@ import { createApp } from './app';
 import { connectDb, disconnectDb } from './config/db';
 import { env } from './config/env';
 import { logger } from './config/logger';
+import { startJobs, stopJobs } from './jobs/agenda';
 import { startRealtime, stopRealtime } from './realtime/socket';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -18,6 +19,7 @@ process.on('uncaughtException', (err) => {
 
 async function main(): Promise<void> {
   await connectDb(env.MONGODB_URI);
+  const agenda = await startJobs(env.MONGODB_URI);
 
   const server = createServer(createApp());
   const io = startRealtime(server);
@@ -38,11 +40,12 @@ async function main(): Promise<void> {
 
     try {
       // Order matters: drop live connections (they would hold the server open), stop
-      // taking requests, then close what they depend on.
+      // taking requests, stop running jobs, then close the database they all depend on.
       stopRealtime(io);
       await new Promise<void>((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve())),
       );
+      await stopJobs(agenda);
       await disconnectDb();
       process.exit(0);
     } catch (err) {
