@@ -4,11 +4,17 @@ import { paginationQuerySchema, trimmedString } from './common';
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 
-/** At least 10 characters with a letter and a digit. */
+/** bcrypt ignores everything after the first 72 bytes, so longer passwords are refused. */
+export const MAX_PASSWORD_BYTES = 72;
+
+/** At least 10 characters with a letter and a digit, at most 72 bytes (UTF-8). */
 export const passwordSchema = z
   .string()
   .min(10, 'Must be at least 10 characters')
-  .max(128)
+  .refine(
+    (s) => new TextEncoder().encode(s).length <= MAX_PASSWORD_BYTES,
+    'Must be at most 72 bytes (72 plain letters, fewer with accents or symbols)',
+  )
   .regex(/[A-Za-z]/, 'Must contain a letter')
   .regex(/\d/, 'Must contain a number');
 

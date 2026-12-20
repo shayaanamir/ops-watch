@@ -12,7 +12,7 @@ import {
   type Paginated,
   type UpdateIncidentInput,
 } from '@opswatch/shared';
-import { Types, type FilterQuery, type SortOrder } from 'mongoose';
+import { Types, type QueryFilter, type SortOrder } from 'mongoose';
 import {
   ConflictError,
   InvalidTransitionError,
@@ -294,7 +294,7 @@ const SORTS: Record<string, Record<string, SortOrder>> = {
 };
 
 export async function listIncidents(query: ListIncidentsQuery): Promise<Paginated<IncidentDto>> {
-  const filter: FilterQuery<IIncident> = {};
+  const filter: QueryFilter<IIncident> = {};
   if (query.status) filter.status = { $in: query.status };
   if (query.severity) filter.severity = { $in: query.severity };
   if (query.team) filter.team = query.team;
@@ -317,7 +317,7 @@ export async function listIncidents(query: ListIncidentsQuery): Promise<Paginate
 
 /** Open (unresolved) incident counts by severity and status, optionally for one team. */
 export async function summarizeOpenIncidents(team?: string): Promise<IncidentSummaryDto> {
-  const match: FilterQuery<IIncident> = { status: { $ne: 'resolved' } };
+  const match: QueryFilter<IIncident> = { status: { $ne: 'resolved' } };
   if (team) match.team = new Types.ObjectId(team);
 
   const groups = await IncidentModel.aggregate<{

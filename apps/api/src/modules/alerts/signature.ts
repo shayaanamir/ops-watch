@@ -33,7 +33,8 @@ export function signGeneric(secret: string, timestamp: string, rawBody: Buffer |
  * Accepts a webhook only from someone holding that source's secret.
  *
  * - generic: HMAC-SHA256 over the timestamp and the exact body bytes, with the timestamp
- *   no more than five minutes off, so a captured request can't be replayed later.
+ *   no more than five minutes off, so a captured request can't be replayed later. Within
+ *   that window, replay.ts refuses a signature used before.
  * - alertmanager: `Authorization: Bearer <secret>`, since Alertmanager can send a token
  *   but can't sign. Use HTTPS so the token can't be read in transit.
  *

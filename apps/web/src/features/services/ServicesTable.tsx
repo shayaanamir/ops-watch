@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { ServiceStatusBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Select } from '../../components/Field';
+import { safeHttpUrl } from '../../lib/safeUrl';
 import { useAuth } from '../auth/AuthContext';
 import { canInTeam } from '../teams/permissions';
 import { useDeleteService, useUpdateService } from './api';
@@ -57,9 +58,9 @@ export function ServicesTable({ services, teams, hideTeamColumn = false }: Servi
               <td className="px-4 py-2">
                 <div className="font-medium">{s.name}</div>
                 {s.description && <div className="text-xs text-slate-500">{s.description}</div>}
-                {s.runbookUrl && (
+                {safeHttpUrl(s.runbookUrl) && (
                   <a
-                    href={s.runbookUrl}
+                    href={safeHttpUrl(s.runbookUrl)!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-rose-600 hover:underline"

@@ -5,7 +5,7 @@ import type {
   Paginated,
   UpdateUserInput,
 } from '@opswatch/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { ConflictError, NotFoundError } from '../../errors/AppError';
 import { disconnectUser } from '../../realtime/emitter';
 import { escapeRegex } from '../../utils/escapeRegex';
@@ -20,7 +20,7 @@ export async function listUsers(
   query: ListUsersQuery,
   viewer: Express.AuthenticatedUser,
 ): Promise<Paginated<AuthUser>> {
-  const filter: FilterQuery<IUser> = {};
+  const filter: QueryFilter<IUser> = {};
   if (!(query.includeInactive && viewer.globalRole === 'admin')) filter.isActive = true;
   if (query.q) {
     const pattern = new RegExp(escapeRegex(query.q), 'i');

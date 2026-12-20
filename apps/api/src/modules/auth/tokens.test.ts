@@ -12,9 +12,14 @@ import {
 const userId = '64b7f0c2a1b2c3d4e5f60718';
 
 describe('access tokens', () => {
-  it('round-trips the user id', () => {
+  it('round-trips the user id and reports when the token expires', () => {
     const token = signAccessToken({ id: userId, globalRole: 'admin' });
-    expect(verifyAccessToken(token)).toEqual({ userId });
+    const { userId: id, expiresAt } = verifyAccessToken(token);
+    expect(id).toBe(userId);
+    // ACCESS_TOKEN_TTL defaults to 15 minutes.
+    const fromNow = expiresAt.getTime() - Date.now();
+    expect(fromNow).toBeGreaterThan(14 * 60_000);
+    expect(fromNow).toBeLessThanOrEqual(15 * 60_000);
   });
 
   it('rejects a token meant for another audience', () => {

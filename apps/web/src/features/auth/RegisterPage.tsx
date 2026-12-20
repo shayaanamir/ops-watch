@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { Button } from '../../components/Button';
 import { FormError } from '../../components/Feedback';
 import { TextField } from '../../components/Field';
+import { toApiError } from '../../lib/apiError';
 import { issuesToFieldErrors, submitErrors } from '../../lib/formErrors';
 import { useAuth } from './AuthContext';
 import { AuthLayout } from './AuthLayout';
@@ -34,7 +35,10 @@ export function RegisterPage() {
     } catch (err) {
       const { fields, form } = submitErrors(err);
       setErrors(fields);
-      setFormError(form);
+      // Refused sign-up (REGISTRATION_MODE): the server's reason says what to do next,
+      // unlike the generic "no permission" text.
+      const apiError = toApiError(err);
+      setFormError(apiError.code === 'FORBIDDEN' ? apiError.message : form);
     } finally {
       setSubmitting(false);
     }
@@ -74,7 +78,7 @@ export function RegisterPage() {
           label="Password"
           type="password"
           autoComplete="new-password"
-          hint="At least 10 characters, with a letter and a number."
+          hint="10 to 72 characters, with a letter and a number."
           value={values.password}
           error={errors.password}
           onChange={(e) => setValues({ ...values, password: e.target.value })}

@@ -4,10 +4,15 @@ import { z } from 'zod';
 
 const PLACEHOLDER = 'change-me';
 
+/** Unset or empty means "not configured"; when set, it must be long enough to resist guessing. */
 const optionalSecret = z
   .string()
   .optional()
-  .transform((v) => (v ? v : undefined));
+  .transform((v) => (v ? v : undefined))
+  .pipe(z.string().min(32, 'Must be at least 32 characters when set').optional());
+
+export const REGISTRATION_MODES = ['open', 'domain', 'closed'] as const;
+export type RegistrationMode = (typeof REGISTRATION_MODES)[number];
 
 export const envSchema = z
   .object({
@@ -39,8 +44,29 @@ export const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
     WEBHOOK_SECRET_GENERIC: optionalSecret,
     WEBHOOK_SECRET_ALERTMANAGER: optionalSecret,
+    /**
+     * Who may create an account at POST /auth/register: anyone (`open`), only addresses at
+     * REGISTRATION_DOMAINS (`domain`), or nobody (`closed`; admins create accounts).
+     */
+    REGISTRATION_MODE: z.enum(REGISTRATION_MODES).default('open'),
+    REGISTRATION_DOMAINS: z
+      .string()
+      .transform((s) =>
+        s
+          .split(',')
+          .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
+          .filter(Boolean),
+      )
+      .default([]),
   })
   .superRefine((env, ctx) => {
+    if (env.REGISTRATION_MODE === 'domain' && env.REGISTRATION_DOMAINS.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REGISTRATION_DOMAINS'],
+        message: 'List at least one domain when REGISTRATION_MODE is domain',
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
     if (env.JWT_ACCESS_SECRET.startsWith(PLACEHOLDER)) {
       ctx.addIssue({
@@ -50,7 +76,7 @@ export const envSchema = z
       });
     }
     for (const key of ['WEBHOOK_SECRET_GENERIC', 'WEBHOOK_SECRET_ALERTMANAGER'] as const) {
-      if (env[key] === PLACEHOLDER) {
+      if (env[key]?.startsWith(PLACEHOLDER)) {
         ctx.addIssue({
           code: 'custom',
           path: [key],

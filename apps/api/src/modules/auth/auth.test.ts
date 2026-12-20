@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { env } from '../../config/env';
 import { bearer, createTestUser, refreshCookie, refreshSetCookie } from '../../test/auth';
@@ -39,11 +39,12 @@ describe('POST /auth/register', () => {
     expect(await AuditLogModel.countDocuments({ action: 'user.registered' })).toBe(1);
   });
 
-  it('rejects a duplicate email with 409', async () => {
+  it('refuses a duplicate email without saying the email is taken', async () => {
     await request(app).post('/api/v1/auth/register').send(newUser);
     const res = await request(app).post('/api/v1/auth/register').send(newUser);
     expect(res.status).toBe(409);
-    expect(res.body.error.details).toEqual([{ path: 'email', message: 'Already in use' }]);
+    expect(res.body.error.message).not.toMatch(/email|exists|in use/i);
+    expect(res.body.error.details).toEqual([]);
   });
 
   it('rejects a weak password', async () => {
@@ -52,6 +53,49 @@ describe('POST /auth/register', () => {
       .send({ ...newUser, password: 'short' });
     expect(res.status).toBe(400);
     expect(res.body.error.details[0].path).toBe('body.password');
+  });
+
+  it('rejects a password longer than the 72 bytes bcrypt reads', async () => {
+    // 36 two-byte characters: 36 characters but 72 bytes is fine, one more is not.
+    const ok = `a1${'é'.repeat(35)}`;
+    expect(Buffer.byteLength(ok)).toBe(72);
+    expect(
+      (await request(app).post('/api/v1/auth/register').send({ ...newUser, password: ok })).status,
+    ).toBe(201);
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...newUser, email: 'other@example.com', password: `${ok}é` });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].path).toBe('body.password');
+  });
+
+  describe('REGISTRATION_MODE', () => {
+    const original = { mode: env.REGISTRATION_MODE, domains: env.REGISTRATION_DOMAINS };
+    afterEach(() => {
+      env.REGISTRATION_MODE = original.mode;
+      env.REGISTRATION_DOMAINS = original.domains;
+    });
+
+    it('closed: nobody can sign up', async () => {
+      env.REGISTRATION_MODE = 'closed';
+      const res = await request(app).post('/api/v1/auth/register').send(newUser);
+      expect(res.status).toBe(403);
+      expect(await UserModel.countDocuments()).toBe(0);
+    });
+
+    it('domain: only addresses at the listed domains can sign up', async () => {
+      env.REGISTRATION_MODE = 'domain';
+      env.REGISTRATION_DOMAINS = ['example.com'];
+      const outsider = await request(app)
+        .post('/api/v1/auth/register')
+        .send({ ...newUser, email: 'ada@example.com.evil.test' });
+      expect(outsider.status).toBe(403);
+      const sub = await request(app)
+        .post('/api/v1/auth/register')
+        .send({ ...newUser, email: 'ada@mail.example.com' });
+      expect(sub.status).toBe(403);
+      expect((await request(app).post('/api/v1/auth/register').send(newUser)).status).toBe(201);
+    });
   });
 });
 

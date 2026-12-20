@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createOnCallScheduleSchema, updateOnCallScheduleSchema } from './oncall';
 import { registerSchema } from './auth';
 import { listIncidentsQuerySchema } from './incidents';
-import { genericAlertSchema } from './alerts';
+import { alertmanagerPayloadSchema, genericAlertSchema } from './alerts';
 import { updateServiceSchema } from './teams';
 
 const id = '64b7f0c2a1b2c3d4e5f60718';
@@ -20,6 +20,16 @@ describe('registerSchema', () => {
   it('rejects a weak password', () => {
     const result = registerSchema.safeParse({ name: 'A', email: 'a@b.co', password: 'short' });
     expect(result.success).toBe(false);
+  });
+
+  it('limits passwords to the 72 bytes bcrypt reads, counting bytes, not characters', () => {
+    const user = { name: 'A', email: 'a@b.co' };
+    const ascii = `a1${'x'.repeat(70)}`;
+    expect(registerSchema.safeParse({ ...user, password: ascii }).success).toBe(true);
+    expect(registerSchema.safeParse({ ...user, password: `${ascii}x` }).success).toBe(false);
+    // 38 characters, but 74 bytes.
+    const accented = `a1${'é'.repeat(36)}`;
+    expect(registerSchema.safeParse({ ...user, password: accented }).success).toBe(false);
   });
 });
 
@@ -95,5 +105,18 @@ describe('genericAlertSchema', () => {
     const parsed = genericAlertSchema.parse({ dedupKey: 'k', title: 'Down', service: 'api' });
     expect(parsed.status).toBe('firing');
     expect(parsed.severity).toBe('SEV3');
+  });
+});
+
+describe('alertmanagerPayloadSchema', () => {
+  const alert = (n: number) => ({ status: 'firing', fingerprint: `fp${n}`, labels: {} });
+
+  it('accepts up to 100 alerts per delivery and refuses more', () => {
+    const batch = (size: number) => ({
+      status: 'firing',
+      alerts: Array.from({ length: size }, (_, i) => alert(i)),
+    });
+    expect(alertmanagerPayloadSchema.safeParse(batch(100)).success).toBe(true);
+    expect(alertmanagerPayloadSchema.safeParse(batch(101)).success).toBe(false);
   });
 });

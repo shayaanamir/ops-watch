@@ -5,13 +5,23 @@ import { validate } from '../../middleware/validate';
 import { getIncident } from '../incidents/incidents.service';
 import { ingestAlerts, listIncidentAlerts } from './alerts.service';
 import { normalizeAlerts } from './normalize';
-import { verifyWebhook } from './signature';
+import { claimSignature } from './replay';
+import { SIGNATURE_HEADER, verifyWebhook } from './signature';
 
 const receive: RequestHandler<{ source: AlertSource }> = async (req, res) => {
   const { source } = req.params;
   // Authenticate before looking at the body, so strangers get 401, not validation hints.
   verifyWebhook(source, req);
-  const results = await ingestAlerts(source, normalizeAlerts(source, req.body));
+  // A signed generic request is accepted once; Alertmanager can't sign, so has no signature.
+  const signature = source === 'generic' ? req.get(SIGNATURE_HEADER) : undefined;
+  const release = signature ? await claimSignature(signature) : undefined;
+  let results;
+  try {
+    results = await ingestAlerts(source, normalizeAlerts(source, req.body));
+  } catch (err) {
+    await release?.();
+    throw err;
+  }
   res.status(202).json({ data: { results } });
 };
 

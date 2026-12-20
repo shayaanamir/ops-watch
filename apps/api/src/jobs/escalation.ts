@@ -1,4 +1,5 @@
 import { REALTIME_EVENTS } from '@opswatch/shared';
+import type { Types } from 'mongoose';
 import { ConflictError, InvalidTransitionError } from '../errors/AppError';
 import { incidentRef, IncidentModel, type IncidentDocument } from '../modules/incidents/incident.model';
 import { toIncidentDto } from '../modules/incidents/incidents.dto';
@@ -23,7 +24,7 @@ export interface EscalationJobData {
 
 const MINUTE_MS = 60_000;
 
-async function policyFor(teamId: unknown): Promise<IEscalationStep[]> {
+async function policyFor(teamId: Types.ObjectId | string): Promise<IEscalationStep[]> {
   const schedule = await OnCallScheduleModel.findOne({ team: teamId }, { escalationPolicy: 1 });
   return schedule?.escalationPolicy ?? [];
 }

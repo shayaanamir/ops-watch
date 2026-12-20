@@ -16,6 +16,12 @@ export const genericAlertSchema = z.object({
 });
 export type GenericAlertInput = z.infer<typeof genericAlertSchema>;
 
+/**
+ * Alertmanager's default `max_alerts` is 0 (no limit); set it to at most this in the
+ * receiver's webhook_config.
+ */
+export const MAX_ALERTS_PER_DELIVERY = 100;
+
 /** The parts of a Prometheus Alertmanager webhook (version 4) that OpsWatch reads. */
 export const alertmanagerPayloadSchema = z.object({
   version: z.string().optional(),
@@ -30,6 +36,8 @@ export const alertmanagerPayloadSchema = z.object({
         startsAt: z.string().optional(),
       }),
     )
-    .min(1),
+    .min(1)
+    // Each alert costs several writes; a delivery larger than this is refused whole.
+    .max(MAX_ALERTS_PER_DELIVERY),
 });
 export type AlertmanagerPayload = z.infer<typeof alertmanagerPayloadSchema>;

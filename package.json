@@ -9,7 +9,7 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=20.12"
+    "node": ">=22.12"
   },
   "scripts": {
     "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @opswatch/api\" \"npm run dev -w @opswatch/web\"",
