@@ -13,11 +13,14 @@ export const createIncidentSchema = z.object({
 });
 export type CreateIncidentInput = z.infer<typeof createIncidentSchema>;
 
-/** General edits. Status has its own endpoint so every change goes through the lifecycle rules. */
+/**
+ * General edits. Status has its own endpoint so every change goes through the lifecycle rules.
+ * `null` clears description or commander.
+ */
 export const updateIncidentSchema = z
   .object({
     title: trimmedString(200),
-    description: z.string().trim().max(5000),
+    description: z.string().trim().max(5000).nullable(),
     severity: z.enum(SEVERITIES),
     services: z.array(objectIdSchema).max(50),
     commander: objectIdSchema.nullable(),
@@ -62,22 +65,43 @@ export type AddTimelineNoteInput = z.infer<typeof addTimelineNoteSchema>;
 export const listTimelineQuerySchema = paginationQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(200).default(100),
 });
+export type ListTimelineQuery = z.infer<typeof listTimelineQuerySchema>;
+
+export const incidentSummaryQuerySchema = z.object({ team: objectIdSchema.optional() });
+export type IncidentSummaryQuery = z.infer<typeof incidentSummaryQuerySchema>;
 
 const actionItemSchema = z.object({
   text: trimmedString(500),
-  owner: objectIdSchema.optional(),
-  dueDate: z.coerce.date().optional(),
+  owner: objectIdSchema.nullable().optional(),
+  dueDate: z.coerce.date().nullable().optional(),
   done: z.boolean().default(false),
 });
 
+const longText = z.string().trim().max(10000);
+
+/** PUT: the whole postmortem. Missing text fields become empty. */
 export const upsertPostmortemSchema = z.object({
-  summary: z.string().trim().max(10000).default(''),
-  rootCause: z.string().trim().max(10000).default(''),
-  impact: z.string().trim().max(10000).default(''),
+  summary: longText.default(''),
+  rootCause: longText.default(''),
+  impact: longText.default(''),
   actionItems: z.array(actionItemSchema).max(100).default([]),
   status: z.enum(POSTMORTEM_STATUSES).default('draft'),
 });
 export type UpsertPostmortemInput = z.infer<typeof upsertPostmortemSchema>;
 
-export const updatePostmortemSchema = upsertPostmortemSchema.partial();
+/**
+ * PATCH: only the fields sent. Written out rather than `.partial()` of the PUT schema,
+ * because zod 4 would fill the left-out fields with their defaults and wipe them.
+ */
+export const updatePostmortemSchema = z
+  .object({
+    summary: longText,
+    rootCause: longText,
+    impact: longText,
+    actionItems: z.array(actionItemSchema).max(100),
+    status: z.enum(POSTMORTEM_STATUSES),
+  })
+  .partial();
 export type UpdatePostmortemInput = z.infer<typeof updatePostmortemSchema>;
+/** What a client sends: dates as ISO strings, before parsing. */
+export type UpdatePostmortemBody = z.input<typeof updatePostmortemSchema>;

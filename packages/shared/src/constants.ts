@@ -44,11 +44,18 @@ export const TIMELINE_EVENT_TYPES = [
   'status_change',
   'severity_change',
   'assignment',
+  /** Title, description or affected services changed. */
+  'updated',
   'note',
   'alert',
   'escalation',
+  'postmortem',
 ] as const;
 export type TimelineEventType = (typeof TIMELINE_EVENT_TYPES)[number];
+
+/** How an incident was raised. */
+export const INCIDENT_SOURCES = ['manual', 'alert'] as const;
+export type IncidentSource = (typeof INCIDENT_SOURCES)[number];
 
 export const ALERT_STATUSES = ['firing', 'resolved'] as const;
 export type AlertStatus = (typeof ALERT_STATUSES)[number];

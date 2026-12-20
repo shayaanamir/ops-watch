@@ -11,10 +11,11 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Dashboard', end: true },
+  { to: '/', label: 'Incidents', end: true },
   { to: '/services', label: 'Services' },
   { to: '/teams', label: 'Teams' },
   { to: '/admin/users', label: 'Users', adminOnly: true },
+  { to: '/admin/audit', label: 'Audit log', adminOnly: true },
 ];
 
 export function Layout() {

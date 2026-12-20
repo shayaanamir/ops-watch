@@ -1,5 +1,6 @@
-import type { ServiceStatus, TeamRole } from '@opswatch/shared';
+import type { IncidentStatus, ServiceStatus, Severity, TeamRole } from '@opswatch/shared';
 import type { ReactNode } from 'react';
+import { statusLabel } from '../lib/format';
 
 type Tone = 'slate' | 'green' | 'amber' | 'red' | 'blue';
 
@@ -30,6 +31,30 @@ const SERVICE_STATUS: Record<ServiceStatus, { tone: Tone; label: string }> = {
 export function ServiceStatusBadge({ status }: { status: ServiceStatus }) {
   const { tone, label } = SERVICE_STATUS[status];
   return <Badge tone={tone}>{label}</Badge>;
+}
+
+const SEVERITY_TONE: Record<Severity, Tone> = {
+  SEV1: 'red',
+  SEV2: 'amber',
+  SEV3: 'blue',
+  SEV4: 'slate',
+};
+
+export function SeverityBadge({ severity }: { severity: Severity }) {
+  return <Badge tone={SEVERITY_TONE[severity]}>{severity}</Badge>;
+}
+
+const INCIDENT_STATUS_TONE: Record<IncidentStatus, Tone> = {
+  triggered: 'red',
+  acknowledged: 'amber',
+  investigating: 'amber',
+  identified: 'blue',
+  monitoring: 'blue',
+  resolved: 'green',
+};
+
+export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
+  return <Badge tone={INCIDENT_STATUS_TONE[status]}>{statusLabel(status)}</Badge>;
 }
 
 const TEAM_ROLE_TONE: Record<TeamRole, Tone> = { owner: 'blue', responder: 'slate', viewer: 'slate' };
